@@ -1,0 +1,49 @@
+build_android:
+  image: node:20-bullseye
+  stage: build
+  before_script:
+    - apt-get update && apt-get install -y wget unzip
+    - wget https://download.oracle.com/java/21/archive/jdk-21.0.6_linux-x64_bin.tar.gz
+    - mkdir /opt/java
+    - tar -xzf jdk-21.0.6_linux-x64_bin.tar.gz -C /opt/java
+    - ln -s /opt/java/jdk-21.0.6 /opt/java/latest
+    - mkdir -p /sdk
+  script:
+    - export JAVA_HOME=/opt/java/latest
+    - export PATH="$JAVA_HOME/bin:$PATH"
+    - echo "VITE_API_URL=$VITE_API_URL" > .env
+
+    # Build web
+    - npm ci
+    - npm run build
+
+    # Capacitor init
+
+    # Capacitor init
+    - npx cap init "UfroJobs" "com.ufro.ufrojobs" --web-dir=dist
+    - npx cap add android
+    - npx cap sync android
+
+    # Android SDK
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-10406996_latest.zip
+    - unzip -q commandlinetools-linux-*.zip -d /sdk/cmdline-tools
+    - mv /sdk/cmdline-tools/cmdline-tools /sdk/cmdline-tools/latest
+    - yes | /sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/sdk --licenses || true
+    - yes | /sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/sdk "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
+
+    # Export variables
+    - export ANDROID_HOME=/sdk
+    - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+  
+
+    # Build APK
+    - cd android
+    - chmod +x ./gradlew
+    - ./gradlew assembleDebug
+  artifacts:
+    paths:
+      - android/app/build/outputs/apk/debug/app-debug.apk
+    
+  rules:
+    - if: $CI_COMMIT_REF_NAME == "main"  
