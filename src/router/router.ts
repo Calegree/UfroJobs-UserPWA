@@ -51,14 +51,14 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 })
-router.beforeEach((to, _, next) => {
-  const auth = useUserStore()
-  if (to.meta.requiresAuth && !auth.isAuth) {
-    next('/login')
-  } else {
-    next()
-  }
-})
+// router.beforeEach((to, _, next) => {
+//   const auth = useUserStore()
+//   if (to.meta.requiresAuth && !auth.isAuth) {
+//     next('/login')
+//   } else {
+//     next()
+//   }
+// })
 
 
 export default router;

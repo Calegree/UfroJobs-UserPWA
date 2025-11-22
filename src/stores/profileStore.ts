@@ -40,22 +40,26 @@ interface CVInfo {
 export const useProfileStore = defineStore('profile', () => {
   // Estado
   const profile = ref<any>({
-    id: 1,
-    name: 'Carlos Iturra',
-    email: 'c.iturra@ufromail.cl',
-    phone: '+56 9 8765 4321',
-    location: 'Temuco, Chile',
-    titles: ['Ingeniería en Informática','Ingeniería Civil', 'Administración de Empresas'],
-    cv: { //minio s3 
-      name: 'CV_Carlos_Iturra.pdf',
-      size: '2.3 MB',
-      uploadedAt: new Date('2025-01-10'),
-    },    
-    status: 'active',
-    createdAt: new Date('2025-01-01'),
-    role: 'student',
-
-  })
+  "id": 12,
+  "name": "adsf",
+  "email": "asdf@asdf",
+  "password": "$2b$10$C9CQx7krRw/OhwHzydWjM.G4TVDWHSvRIvUwqoNjj9YvbUdZydusK",
+  "phone": "123",
+  "location": null,
+  "career": "ingenieria-informatica",
+  "academicYear": "4",
+  "rut": "123",
+  "skills": [
+    "asdf",
+    "asdf"
+  ],
+  "cvKey": null,
+  "applications": [],
+  "state": "activo",
+  "createdAt": "2025-10-28T23:06:26.809Z",
+  "role": "estudiante",
+  "updatedAt": "2025-10-28T23:06:26.809Z"
+})
 
   // Acciones para modificar cada sección
   function updatePersonalInfo(newInfo: {

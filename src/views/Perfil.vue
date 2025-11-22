@@ -220,7 +220,7 @@
         </div>
         <div v-if="!enableSkillsEdit" class="flex flex-wrap gap-2">
           <span 
-            v-for="skill in profile.skills" 
+            v-for="skill in (profile.skills || [])" 
             :key="skill"
             class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium"
           >
@@ -336,15 +336,15 @@
         <div v-if="!enablePrefsEdit" class="space-y-3">
           <div class="flex justify-between">
             <span class="text-gray-600">Tipo de trabajo</span>
-            <span class="text-gray-900">{{ profile.preferences.jobType }}</span>
+            <span class="text-gray-900">{{ profile.preferences?.jobType }}</span>
           </div>
           <div class="flex justify-between">
             <span class="text-gray-600">Modalidad</span>
-            <span class="text-gray-900">{{ profile.preferences.workMode }}</span>
+            <span class="text-gray-900">{{ profile.preferences?.workMode }}</span>
           </div>
           <div class="flex justify-between">
             <span class="text-gray-600">Salario esperado</span>
-            <span class="text-gray-900">{{ profile.preferences.expectedSalary }}</span>
+            <span class="text-gray-900">{{ profile.preferences?.expectedSalary }}</span>
           </div>
         </div>
         <div v-else class="space-y-3">
@@ -500,13 +500,13 @@ const academicForm = reactive({
   academicYear: profile.academicYear,
 })
 
-const skillsForm = ref<string[]>([...profile.skills]) 
+const skillsForm = ref<string[]>([...(profile.skills || [])]) 
 const newSkill = ref('')
 
 const prefsForm = reactive({
-  jobType: profile.preferences.jobType,
-  workMode: profile.preferences.workMode,
-  expectedSalary: profile.preferences.expectedSalary,
+  jobType: profile.preferences?.jobType || '',
+  workMode: profile.preferences?.workMode || '',
+  expectedSalary: profile.preferences?.expectedSalary || '',
 })
 
 // Métodos de navegación
@@ -560,7 +560,7 @@ function removeSkill(idx: number) {
 }
 
 function cancelSkillsEdit() {
-  skillsForm.value = [...profile.skills]
+  skillsForm.value = [...(profile.skills || [])]
   enableSkillsEdit.value = false
 }
 
@@ -575,23 +575,89 @@ function triggerCVUpload() {
   cvInput.value?.click()
 }
 
-function onCVSelected(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  // Simular carga y actualizar el store
-  const newCV = {
-    name: file.name,
-    size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
-    uploadedAt: new Date(),
+
+async function onCVSelected(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+
+  // Opcional: Validar tamaño
+  if (file.size > 10 * 1024 * 1024) { // 10MB
+     alert(`El archivo ${file.name} es demasiado grande (Máx 10MB).`);
+     // Limpiar input para re-selección
+     if (cvInput.value) cvInput.value.value = ''; 
+     return;
   }
-  profileStore.uploadCV(newCV)
+  
+  // 1. Crear nombre único (podrías incluir userId si lo tienes)
+  const uniqueFileName = `cvs/${profile.id || 'user'}-${Date.now()}-${file.name}`;
+  console.log('Intentando subir:', uniqueFileName);
+
+  try {
+    // 2. Pedir URL de subida al backend
+    // Asegúrate de enviar el token de autenticación en esta llamada (usa tu store o interceptor)
+    const presignedUrlResponse = await fetch('/s3/presigned-upload-url', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        // 'Authorization': `Bearer ${your_jwt_token}` // ¡IMPORTANTE!
+      },
+      body: JSON.stringify({ fileName: uniqueFileName }),
+    });
+
+    if (!presignedUrlResponse.ok) throw new Error('No se pudo obtener la URL de subida.');
+    const { url: presignedUrl } = await presignedUrlResponse.json();
+    console.log('URL de subida obtenida:', presignedUrl);
+
+    // 3. Subir el archivo directamente a Minio
+    const uploadResponse = await fetch(presignedUrl, {
+      method: 'PUT',
+      body: file,
+      headers: { 'Content-Type': file.type },
+    });
+
+    if (!uploadResponse.ok) throw new Error(`Falló la subida a S3. Status: ${uploadResponse.status}`);
+    console.log('Archivo subido a S3 exitosamente.');
+
+    // 4. Actualizar el perfil del usuario en el backend con la clave S3
+    // Asegúrate de enviar el token de autenticación
+    const updateProfileResponse = await fetch('/users/me/cv', {
+      method: 'PATCH',
+      headers: { 
+        'Content-Type': 'application/json',
+        // 'Authorization': `Bearer ${your_jwt_token}` // ¡IMPORTANTE!
+      },
+      body: JSON.stringify({ cvKey: uniqueFileName }),
+    });
+
+    if (!updateProfileResponse.ok) throw new Error('No se pudo actualizar la clave del CV en el perfil.');
+    console.log('Perfil actualizado con la nueva clave del CV.');
+    
+    // 5. Actualizar el estado local en Pinia/Vuex (¡IMPORTANTE!)
+    // Esto hará que la UI refleje el nuevo CV sin recargar
+    const updatedCVInfo = {
+        name: uniqueFileName, // O podrías querer mostrar file.name aquí
+        size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
+        uploadedAt: new Date(),
+    };
+    profileStore.uploadCV(updatedCVInfo); // Necesitarás crear este método en tu store
+    
+    alert('CV subido y perfil actualizado exitosamente!');
+
+  } catch (error) {
+    console.error('Error al subir CV:', error);
+  } finally {
+     // Limpiar input para permitir re-selección del mismo archivo si falla
+     if (cvInput.value) cvInput.value.value = ''; 
+  }
 }
+
+// ... resto del script setup ...
 
 // 5. Guardar / Cancelar “Preferencias laborales”
 function cancelPrefsEdit() {
-  prefsForm.jobType = profile.preferences.jobType
-  prefsForm.workMode = profile.preferences.workMode
-  prefsForm.expectedSalary = profile.preferences.expectedSalary
+  prefsForm.jobType = profile.preferences?.jobType || ''
+  prefsForm.workMode = profile.preferences?.workMode || ''
+  prefsForm.expectedSalary = profile.preferences?.expectedSalary || ''
   enablePrefsEdit.value = false
 }
 

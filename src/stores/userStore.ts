@@ -11,17 +11,24 @@ export enum UserRole {
   ADMIN = 'admin',
   ESTUDIANTE = 'estudiante',
 }
- interface RegisterDto {
-  name: string;
-  email: string;
-  password: string;
-  phone: string;
-  location: string;
-  titles: string[];
-  cv: string;
-  applications: number[];
-  state: UserState;
-  role: UserRole;
+interface RegisterDto {
+  name: string; // Viene de formData.fullName
+
+  email: string; // Viene de formData.email
+
+  password: string; // Viene de formData.password
+
+  phone: string; // Viene de formData.phone
+
+  // Campos específicos de Estudiante (¡NUEVOS!)
+  career: string; // Viene de formData.career
+
+  academicYear: string; // Viene de formData.academicYear
+
+  studentId: string; // RUT, viene de formData.studentId
+
+  skills?: string[]; // Viene de formData.skills (separado por comas)
+
 }
 
 
@@ -44,13 +51,17 @@ export const useUserStore = defineStore('user', () => {
   }
 
   const login = async (email: string, password: string) => {
-    const res = await axios.post(`${apiUrl}/auth/login`, {
-      email,
-      password,
+    const res = await fetch(`${apiUrl}/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email, password })
     })
 
-    setToken(res.data.access_token)
-    user.value = res.data.user
+    const data = await res.json()
+    setToken(data.access_token)
+    user.value = data.user
   }
 
   const logout = () => {
@@ -71,18 +82,18 @@ export const useUserStore = defineStore('user', () => {
     }
   }
   const register = async (registerData: RegisterDto) => {
-  try {
-    const res = await axios.post(`${apiUrl}/auth/register`, registerData)
+    try {
+      const res = await axios.post(`${apiUrl}/auth/register`, registerData)
 
-    setToken(res.data.access_token)
-    user.value = res.data.user
-  } catch (err: any) {
-    console.error('Error en el registro:', err.response?.data?.message || err.message)
-    throw err
+      setToken(res.data.access_token)
+      user.value = res.data.user
+    } catch (err: any) {
+      console.error('Error en el registro:', err.response?.data?.message || err.message)
+      throw err
+    }
   }
-}
 
-  
+
 
   return {
     token,
