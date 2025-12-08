@@ -75,7 +75,28 @@
 
     <!-- Applications list -->
     <div class="px-4 py-4">
-      <div v-if="filteredApplications.length === 0" class="text-center py-16">
+      <!-- Loading state -->
+      <div v-if="isLoading" class="text-center py-16">
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <p class="mt-4 text-gray-600">Cargando postulaciones...</p>
+      </div>
+
+      <!-- Error state -->
+      <div v-else-if="error" class="text-center py-16">
+        <svg class="w-16 h-16 text-red-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p class="text-red-600 mb-4">{{ error }}</p>
+        <button 
+          @click="loadApplications"
+          class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+        >
+          Reintentar
+        </button>
+      </div>
+
+      <!-- Empty state -->
+      <div v-else-if="filteredApplications.length === 0" class="text-center py-16">
         <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
         </svg>
@@ -262,14 +283,27 @@
 
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useApplicationStore } from '../stores/applicationStore'
+import { useUserStore } from '../stores/userStore'
 import BottomNav from '../components/Dashboard/BottomNav.vue'
+
 const router = useRouter()
+const applicationStore = useApplicationStore()
+const userStore = useUserStore()
 
+// Estados de carga
+const isLoading = ref(true)
+const error = ref<string | null>(null)
 
-// Sample applications data
+// Variables para navegación
+const showSavedJobs = ref(false)
+const showApplications = ref(false)
+const showProfile = ref(false)
+
+// Sample applications data (mantener como fallback)
 const applications = ref([
   {
     id: 1001,
@@ -373,7 +407,7 @@ const filteredApplications = computed(() => {
     filtered = filtered.filter(app => app.job.company.name === filters.value.company)
   }
 
-  return filtered.sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt))
+  return filtered.sort((a, b) => new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime())
 })
 
 // Unique companies for filter
@@ -392,12 +426,12 @@ const goToJobListings = () => {
   console.log('Going to job listings')
 }
 
-const openApplicationDetail = (application) => {
+const openApplicationDetail = (application: any) => {
   console.log('Opening application detail for:', application.id)
 }
 
-const getStatusLabel = (status) => {
-  const labels = {
+const getStatusLabel = (status: string) => {
+  const labels: Record<string, string> = {
     pending: 'Pendiente',
     interview: 'Entrevista',
     accepted: 'Aceptada',
@@ -406,8 +440,8 @@ const getStatusLabel = (status) => {
   return labels[status] || status
 }
 
-const getStatusColor = (status) => {
-  const colors = {
+const getStatusColor = (status: string) => {
+  const colors: Record<string, string> = {
     pending: 'bg-orange-100 text-orange-700',
     interview: 'bg-blue-100 text-blue-700',
     accepted: 'bg-green-100 text-green-700',
@@ -416,9 +450,9 @@ const getStatusColor = (status) => {
   return colors[status] || 'bg-gray-100 text-gray-700'
 }
 
-const formatDate = (date) => {
+const formatDate = (date: Date) => {
   const now = new Date()
-  const diffTime = Math.abs(now - date)
+  const diffTime = Math.abs(now.getTime() - date.getTime())
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
   
   if (diffDays === 1) return 'hace 1 día'
@@ -438,6 +472,43 @@ const applyFilters = () => {
   showFilterModal.value = false
   console.log('Applying filters:', filters.value)
 }
+
+// Cargar postulaciones desde la API
+const loadApplications = async () => {
+  if (!userStore.token) {
+    router.push('/login')
+    return
+  }
+
+  isLoading.value = true
+  error.value = null
+
+  try {
+    const apiApplications = await applicationStore.fetchMyApplications(userStore.token)
+    
+    console.log('Postulaciones obtenidas:', apiApplications)
+    
+    // Si hay postulaciones de la API, limpiar los datos hardcodeados
+    if (apiApplications && apiApplications.length > 0) {
+      // TODO: Transformar apiApplications al formato que usa la UI
+      // applications.value = apiApplications.map(app => ({ ... }))
+    } else {
+      // Si no hay postulaciones, limpiar el array
+      applications.value = []
+    }
+    
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Error al cargar postulaciones'
+    console.error('Error al cargar postulaciones:', err)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Cargar postulaciones al montar
+onMounted(async () => {
+  await loadApplications()
+})
 </script>
 
 <style scoped>

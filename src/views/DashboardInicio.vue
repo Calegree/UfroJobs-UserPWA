@@ -89,33 +89,28 @@ const openJobDetail = (job: any) => {
   router.push({ name: 'DetalleOferta', params: { id: job.id } })
 }
 
-// Maneja el “toggle” de favoritos en ambas stores
-function handleToggleSave(jobId: number) {
+// Maneja el "toggle" de favoritos en ambas stores
+async function handleToggleSave(jobId: number) {
   // 1) ¿Estaba guardado antes?
+  if (!user.token) return
+
   const estabaGuardado = savedStore.isSaved(jobId)
 
-  // 2) Actualizamos jobStore (añade/quita el ID)
-  jobStore.toggleSaveJob(jobId)
+  try {
+    // 2) Actualizamos jobStore (añade/quita el ID)
+    jobStore.toggleSaveJob(jobId)
 
-  // 3) Si NO estaba, lo agregamos a savedStore con objeto completo
-  if (!estabaGuardado) {
-    const jobObj = jobStore.jobs.find(j => j.id === jobId)
-    if (jobObj) {
-      // savedStore.addToSaved({
-      //   id: jobObj.id,
-      //   title: jobObj.title,
-      //   company: jobObj.company,
-      //   location: jobObj.location,
-      //   salary: jobObj.salary,
-      //   tags: jobObj.tags,
-      //   publishedAt: jobObj.publishedAt,
-      //   urgency: jobObj.urgency,
-      //   savedAt: new Date() // se sobrescribirá en la store, pero aquí servirá como placeholder
-      // })
+    // 3) Si NO estaba, lo agregamos a savedStore con API
+    if (!estabaGuardado) {
+      await savedStore.addToSaved(jobId, user.token)
+    } else {
+      // 4) Si ya estaba guardado, lo quitamos de savedStore
+      await savedStore.removeFromSaved(jobId, user.token)
     }
-  } else {
-    // 4) Si ya estaba guardado, lo quitamos de savedStore
-    savedStore.removeFromSaved(jobId)
+  } catch (err) {
+    console.error('Error al guardar/quitar favorito:', err)
+    // Revertir el cambio en jobStore si falla
+    jobStore.toggleSaveJob(jobId)
   }
 }
 
@@ -126,6 +121,15 @@ onMounted(async () => {
     
     // Cargar ofertas laborales desde la API
     await jobStore.fetchJobs()
+    
+    // Cargar favoritos si hay token
+    if (user.token) {
+      try {
+        await savedStore.fetchFavorites(user.token)
+      } catch (err) {
+        console.error('Error al cargar favoritos:', err)
+      }
+    }
   } catch (err) {
     console.error('Error al cargar datos iniciales:', err)
   }

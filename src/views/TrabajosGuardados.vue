@@ -172,7 +172,7 @@
             <button
               v-for="option in sortOptions"
               :key="option.value"
-              @click="setSortOption(option.value)"
+              @click="setSortOption(option.value as 'savedDate' | 'publishDate' | 'salary' | 'urgency' | 'company')"
               :class="[
                 'w-full flex items-center justify-between p-4 rounded-xl transition-colors',
                 currentSort === option.value ? 'bg-blue-50 border-2 border-blue-200' : 'bg-gray-50 hover:bg-gray-100'
@@ -220,14 +220,25 @@
 
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSavedStore } from '../stores/favoriteStore'
+import { useUserStore } from '../stores/userStore'
 import BottomNav from '../components/Dashboard/BottomNav.vue'
 
 const router = useRouter()
 const savedStore = useSavedStore()
+const userStore = useUserStore()
+
+// Estados de carga
+const isLoading = ref(true)
+const error = ref<string | null>(null)
+
+// Variables para navegación
+const showSavedJobs = ref(false)
+const showApplications = ref(false)
+const showProfile = ref(false)
 
 // UI state
 const showSortOptions = ref(false)
@@ -253,7 +264,7 @@ const sortedSavedJobs = computed(() => {
     case 'publishDate':
       return lista.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
     case 'salary': {
-      const parseSalary = (sal) => {
+      const parseSalary = (sal: string | null) => {
         if (!sal) return 0
         const match = sal.match(/\$([0-9.]+)/)
         return match ? parseFloat(match[1].replace(/\./g, '')) : 0
@@ -272,13 +283,40 @@ const sortedSavedJobs = computed(() => {
 })
 console.log('sortedSavedJobs:', sortedSavedJobs.value);
 
+// Cargar favoritos desde la API
+const loadFavorites = async () => {
+  if (!userStore.token) {
+    router.push('/login')
+    return
+  }
+
+  isLoading.value = true
+  error.value = null
+
+  try {
+    await savedStore.fetchFavorites(userStore.token)
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Error al cargar favoritos'
+    console.error('Error al cargar favoritos:', err)
+  } finally {
+    isLoading.value = false
+  }
+}
+
 // Métodos
 const goBack = () => router.back()
 const goToJobListings = () => router.push({ name: 'DashboardInicio' })
-const removeFromSaved = (jobId) => savedStore.removeFromSaved(jobId)
-const openJobDetail = (job) => console.log('Opening job detail for:', job.title)
-const quickApply = (job) => console.log('Quick apply to:', job.title)
-const setSortOption = (option) => {
+const removeFromSaved = async (jobId: number) => {
+  if (!userStore.token) return
+  try {
+    await savedStore.removeFromSaved(jobId, userStore.token)
+  } catch (err) {
+    console.error('Error al eliminar favorito:', err)
+  }
+}
+const openJobDetail = (job: any) => console.log('Opening job detail for:', job.title)
+const quickApply = (job: any) => console.log('Quick apply to:', job.title)
+const setSortOption = (option: 'savedDate' | 'publishDate' | 'salary' | 'urgency' | 'company') => {
   currentSort.value = option
   showSortOptions.value = false
 }
@@ -287,7 +325,7 @@ const clearAllSaved = () => {
   showClearConfirm.value = false
 }
 
-const formatDate = (date) => {
+const formatDate = (date: Date) => {
   const now = new Date()
   const diffTime = Math.abs(now.getTime() - date.getTime())
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
@@ -295,4 +333,9 @@ const formatDate = (date) => {
   if (diffDays < 7) return `hace ${diffDays} días`
   return `hace ${Math.ceil(diffDays / 7)} semanas`
 }
+
+// Cargar favoritos al montar
+onMounted(async () => {
+  await loadFavorites()
+})
 </script>

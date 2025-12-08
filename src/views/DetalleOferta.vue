@@ -374,6 +374,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useJobStore } from '../stores/jobStore'
 import { useSavedStore } from '../stores/favoriteStore'
+import { useApplicationStore } from '../stores/applicationStore'
+import { useUserStore } from '../stores/userStore'
 import { useRouter, useRoute } from 'vue-router'
 
 // ------------- Props y Setup -------------
@@ -381,6 +383,8 @@ const route = useRoute()
 const router = useRouter()
 const jobStore = useJobStore()
 const savedStore = useSavedStore()
+const applicationStore = useApplicationStore()
+const userStore = useUserStore()
 
 // El ID de la oferta se recibe por la ruta: /jobs/:id
 const jobId = Number(route.params.id)
@@ -419,11 +423,6 @@ const hasApplied = ref(false)
 const showApplicationModal = ref(false)
 const isSubmitting = ref(false)
 
-const application = ref({
-  coverLetter: '',
-  additionalInfo: ''
-})
-
 const cvInputRef = ref<HTMLInputElement>()
 
 // ------------- Métodos -------------
@@ -432,27 +431,22 @@ const goBack = () => {
 }
 
 
-function toggleSaveJob() {
-  if (!job.value) return
+async function toggleSaveJob() {
+  if (!job.value || !userStore.token) return
 
-  if (isSaved.value) {
-    // Si ya estaba guardada → la quitamos
-    savedStore.removeFromSaved(jobId)
-    jobStore.toggleSaveJob(jobId)
-  } else {
-    // Si no estaba guardada → la agregamos
-    // savedStore.addToSaved({
-    //   id: job.value.id,
-    //   title: job.value.title,
-    //   company: job.value.company,
-    //   location: job.value.location,
-    //   salary: job.value.salary,
-    //   tags: job.value.tags,
-    //   publishedAt: job.value.publishedAt,
-    //   urgency: job.value.urgency,
-    //   savedAt: new Date(),
-    //   })
-    // jobStore.toggleSaveJob(jobId)
+  try {
+    if (isSaved.value) {
+      // Si ya estaba guardada → la quitamos
+      await savedStore.removeFromSaved(jobId, userStore.token)
+      jobStore.toggleSaveJob(jobId)
+    } else {
+      // Si no estaba guardada → la agregamos
+      await savedStore.addToSaved(jobId, userStore.token)
+      jobStore.toggleSaveJob(jobId)
+    }
+  } catch (err) {
+    console.error('Error al guardar/quitar favorito:', err)
+    alert('Error al actualizar favoritos. Intenta nuevamente.')
   }
 }
 const viewCompanyProfile = () => {
@@ -461,13 +455,43 @@ const viewCompanyProfile = () => {
 }
 
 const submitApplication = async () => {
+  if (!userStore.token) {
+    alert('Debes iniciar sesión para postular')
+    router.push('/login')
+    return
+  }
+
   isSubmitting.value = true
   try {
-    // Simular llamada a API
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    console.log('Application submitted:', application.value)
+    // Obtener el cvKey del usuario (si tiene CV cargado)
+    const cvKey = userStore.user?.cvKey || undefined
+    
+    // Crear la postulación
+    const applicationData = {
+      jobOfferId: jobId,
+      cvKey: cvKey
+    }
+    
+    const newApplication = await applicationStore.createApplication(
+      applicationData,
+      userStore.token
+    )
+    
+    console.log('Postulación creada:', newApplication)
+    
+    // Marcar como postulado
     hasApplied.value = true
     showApplicationModal.value = false
+    
+    // Mostrar mensaje de éxito
+    alert('¡Postulación enviada exitosamente!')
+    
+  } catch (err: any) {
+    const errorMessage = Array.isArray(err.response?.data?.message) 
+      ? err.response.data.message.join(', ')
+      : err.response?.data?.message || 'Error al enviar la postulación'
+    alert(errorMessage)
+    console.error('Error al postular:', err.response?.data)
   } finally {
     isSubmitting.value = false
   }

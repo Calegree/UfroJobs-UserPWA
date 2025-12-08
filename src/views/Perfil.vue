@@ -512,11 +512,13 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProfileStore } from '../stores/profileStore'
 import { useUserStore } from '../stores/userStore'
+import { useApplicationStore } from '../stores/applicationStore'
 import BottomNav from '../components/Dashboard/BottomNav.vue'
 
 const router = useRouter()
 const profileStore = useProfileStore()
 const userStore = useUserStore()
+const applicationStore = useApplicationStore()
 const profile = profileStore.profile // reactive
 
 // Estados de carga
@@ -593,6 +595,26 @@ const loadProfile = async () => {
     personalForm.location = userData.location || ''
     academicForm.academicYear = userData.academicYear || ''
     skillsForm.value = userData.skills ? [...userData.skills] : []
+    
+    // Cargar el número real de postulaciones y calcular entrevistas y ofertas
+    try {
+      if (!userStore.token) return
+      const applications = await applicationStore.fetchMyApplications(userStore.token)
+      profileStore.profile.stats.applications = applications.length
+      
+      // Contar entrevistas (status: 'interview' o 'in_review')
+      profileStore.profile.stats.interviews = applications.filter(
+        (app: any) => app.status === 'interview' || app.status === 'in_review'
+      ).length
+      
+      // Contar ofertas aceptadas (status: 'accepted')
+      profileStore.profile.stats.offers = applications.filter(
+        (app: any) => app.status === 'accepted'
+      ).length
+    } catch (appErr) {
+      console.error('Error al cargar postulaciones:', appErr)
+      // No fallar si no se pueden cargar las postulaciones
+    }
     
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Error al cargar el perfil'
