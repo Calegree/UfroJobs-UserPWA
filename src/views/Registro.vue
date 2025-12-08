@@ -520,41 +520,31 @@ const canProceed = computed(() => {
 const submitRegistration = async () => {
   isSubmitting.value = true
 
-  const commonFields = {
-    name: formData.value.fullName,
-    email: formData.value.email,
-    password: formData.value.password,
-    phone: formData.value.phone,
-    location: '', // add if you collect this data
-    cv: '',       // add if you collect this data
-    applications: [],
-    titles: [],
-  }
-
-  let registerPayload
-
-  if (formData.value.userType === 'student') {
-    registerPayload = {
-      ...commonFields,
-      role: 'user',      // Ensure this matches backend UserRole enum (lowercase 'user' here, adjust if needed)
-      state: 'active',   // Same with UserState enum
-      titles: [formData.value.career],
-    }
-  } else {
-    registerPayload = {
-      ...commonFields,
-      role: 'company',   // Adjust role name according to backend enums
-      state: 'active',
-      titles: [formData.value.position],
-    }
-  }
-
   try {
-    await userStore.register(registerPayload as any)
-    router.push('/')  // Redirect after successful registration
-  } catch (err) {
+    // Convertir el campo skills de string a array
+    const skillsArray = formData.value.skills
+      ? formData.value.skills.split(',').map(skill => skill.trim()).filter(skill => skill.length > 0)
+      : []
+
+    const registerPayload = {
+      name: formData.value.fullName,
+      email: formData.value.email,
+      password: formData.value.password,
+      phone: formData.value.phone,
+      career: formData.value.career,
+      academicYear: formData.value.academicYear,
+      studentId: formData.value.studentId,
+      skills: skillsArray
+    }
+
+    await userStore.register(registerPayload)
+    
+    // Redirigir al dashboard después del registro exitoso
+    router.push('/dashboard')
+  } catch (err: any) {
     console.error('Error al registrarse:', err)
-    alert('Hubo un problema durante el registro. Intenta nuevamente.')
+    const errorMessage = err.response?.data?.message || 'Hubo un problema durante el registro. Intenta nuevamente.'
+    alert(errorMessage)
   } finally {
     isSubmitting.value = false
   }

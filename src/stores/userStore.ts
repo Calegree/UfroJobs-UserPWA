@@ -11,17 +11,36 @@ export enum UserRole {
   ADMIN = 'admin',
   ESTUDIANTE = 'estudiante',
 }
- interface RegisterDto {
+
+interface RegisterDto {
   name: string;
   email: string;
   password: string;
   phone: string;
-  location: string;
-  titles: string[];
-  cv: string;
-  applications: number[];
-  state: UserState;
-  role: UserRole;
+  career?: string;
+  academicYear?: string;
+  studentId?: string;
+  skills?: string[];
+}
+
+interface LoginDto {
+  email: string;
+  password: string;
+}
+
+interface AuthResponse {
+  access_token: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    phone: string;
+    career?: string;
+    academicYear?: string;
+    skills?: string[];
+    createdAt?: string;
+  };
 }
 
 
@@ -44,13 +63,20 @@ export const useUserStore = defineStore('user', () => {
   }
 
   const login = async (email: string, password: string) => {
-    const res = await axios.post(`${apiUrl}/auth/login`, {
-      email,
-      password,
-    })
+    try {
+      const res = await axios.post<AuthResponse>(`${apiUrl}/auth/login`, {
+        email,
+        password,
+      })
 
-    setToken(res.data.access_token)
-    user.value = res.data.user
+      setToken(res.data.access_token)
+      user.value = res.data.user
+      
+      return res.data
+    } catch (err: any) {
+      console.error('Error en el login:', err.response?.data?.message || err.message)
+      throw err
+    }
   }
 
   const logout = () => {
@@ -71,16 +97,18 @@ export const useUserStore = defineStore('user', () => {
     }
   }
   const register = async (registerData: RegisterDto) => {
-  try {
-    const res = await axios.post(`${apiUrl}/auth/register`, registerData)
+    try {
+      const res = await axios.post<AuthResponse>(`${apiUrl}/auth/register`, registerData)
 
-    setToken(res.data.access_token)
-    user.value = res.data.user
-  } catch (err: any) {
-    console.error('Error en el registro:', err.response?.data?.message || err.message)
-    throw err
+      setToken(res.data.access_token)
+      user.value = res.data.user
+      
+      return res.data
+    } catch (err: any) {
+      console.error('Error en el registro:', err.response?.data?.message || err.message)
+      throw err
+    }
   }
-}
 
   
 
