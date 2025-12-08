@@ -96,6 +96,82 @@ export const useUserStore = defineStore('user', () => {
       logout()
     }
   }
+
+  const fetchUserProfile = async () => {
+    if (!token.value) {
+      throw new Error('No hay token de autenticación')
+    }
+
+    try {
+      const res = await axios.get(`${apiUrl}/users/me`, {
+        headers: { Authorization: `Bearer ${token.value}` }
+      })
+      
+      user.value = res.data
+      return res.data
+    } catch (err: any) {
+      console.error('Error al obtener perfil del usuario:', err.response?.data?.message || err.message)
+      throw err
+    }
+  }
+
+  const updateUserCV = async (cvKey: string) => {
+    if (!token.value) {
+      throw new Error('No hay token de autenticación')
+    }
+
+    try {
+      const res = await axios.patch(
+        `${apiUrl}/users/me/cv`,
+        { cvKey },
+        { headers: { Authorization: `Bearer ${token.value}` } }
+      )
+      
+      // Actualizar el cvKey en el usuario actual
+      if (user.value) {
+        user.value.cvKey = res.data.cvKey
+      }
+      
+      return res.data
+    } catch (err: any) {
+      console.error('Error al actualizar CV:', err.response?.data?.message || err.message)
+      throw err
+    }
+  }
+
+  const updateUserProfile = async (updateData: {
+    name?: string
+    phone?: string
+    location?: string
+    career?: string
+    academicYear?: string
+    rut?: string
+    skills?: string[]
+    cvKey?: string
+  }) => {
+    if (!token.value) {
+      throw new Error('No hay token de autenticación')
+    }
+
+    try {
+      console.log('Enviando actualización de perfil:', updateData)
+      
+      const res = await axios.patch(
+        `${apiUrl}/users/me`,
+        updateData,
+        { headers: { Authorization: `Bearer ${token.value}` } }
+      )
+      
+      // Actualizar el usuario actual con los datos actualizados
+      user.value = res.data
+      
+      return res.data
+    } catch (err: any) {
+      console.error('Error al actualizar perfil:', err.response?.data || err.message)
+      console.error('Datos enviados:', updateData)
+      throw err
+    }
+  }
   const register = async (registerData: RegisterDto) => {
     try {
       const res = await axios.post<AuthResponse>(`${apiUrl}/auth/register`, registerData)
@@ -121,6 +197,9 @@ export const useUserStore = defineStore('user', () => {
     login,
     logout,
     loadUserData,
+    fetchUserProfile,
+    updateUserCV,
+    updateUserProfile,
     setToken,
     register
   }

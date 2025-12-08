@@ -119,8 +119,16 @@ function handleToggleSave(jobId: number) {
   }
 }
 
-onMounted(() => {
-  user.loadUserData()
+onMounted(async () => {
+  try {
+    // Cargar datos del usuario
+    await user.loadUserData()
+    
+    // Cargar ofertas laborales desde la API
+    await jobStore.fetchJobs()
+  } catch (err) {
+    console.error('Error al cargar datos iniciales:', err)
+  }
 })
 </script>
 

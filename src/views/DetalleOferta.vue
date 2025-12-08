@@ -1,8 +1,33 @@
 <!-- src/views/OfferDetail.vue -->
 <template>
   <div class="min-h-screen bg-gray-50">
-    <!-- 1. Header -->
-    <div class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+    <!-- Loading state -->
+    <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
+      <div class="text-center">
+        <svg class="animate-spin h-12 w-12 text-blue-600 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600">Cargando oferta...</p>
+      </div>
+    </div>
+
+    <!-- Error state -->
+    <div v-else-if="error" class="flex items-center justify-center min-h-screen px-4">
+      <div class="text-center">
+        <svg class="w-16 h-16 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <h2 class="text-xl font-bold text-gray-900 mb-2">Error al cargar la oferta</h2>
+        <p class="text-gray-600 mb-4">{{ error }}</p>
+        <button @click="loadJobData" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Reintentar</button>
+      </div>
+    </div>
+
+    <!-- Content loaded -->
+    <template v-else>
+      <!-- 1. Header -->
+      <div class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
       <div class="px-4 py-3">
         <div class="flex items-center justify-between">
           <!-- Botón de volver atrás -->
@@ -341,11 +366,12 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useJobStore } from '../stores/jobStore'
 import { useSavedStore } from '../stores/favoriteStore'
 import { useRouter, useRoute } from 'vue-router'
@@ -359,10 +385,29 @@ const savedStore = useSavedStore()
 // El ID de la oferta se recibe por la ruta: /jobs/:id
 const jobId = Number(route.params.id)
 
+// Estados de carga
+const isLoading = ref(true)
+const error = ref<string | null>(null)
+
 // ------------- Obtenemos la oferta real desde el store -------------
 const job = computed(() => {
   return jobStore.getJobById(jobId)
 })
+
+// Función para cargar datos de la oferta desde la API
+const loadJobData = async () => {
+  isLoading.value = true
+  error.value = null
+  
+  try {
+    await jobStore.fetchJobById(jobId)
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'No se pudo cargar la oferta'
+    console.error('Error al cargar oferta:', err)
+  } finally {
+    isLoading.value = false
+  }
+}
 
 // ------------- Estado reactividad -------------
 const isSaved = computed(() => {
@@ -446,6 +491,11 @@ const formatDate = (date: Date) => {
   if (diffDays < 7) return `Hace ${diffDays} días`
   return `Hace ${Math.ceil(diffDays / 7)} semanas`
 }
+
+// Cargar datos al montar el componente
+onMounted(async () => {
+  await loadJobData()
+})
 </script>
 
 <style scoped>

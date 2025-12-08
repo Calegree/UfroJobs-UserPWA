@@ -1,29 +1,38 @@
 // src/stores/jobStore.ts
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import axios from 'axios'
 
-// export interface Job {
-//   id: number
-//   title: string
-//   company: {
-//     name: string
-//     logo: string | null
-//     description: string
-//     size: string
-//     industry: string
-//   }
-//   location: string
-//   salary: string | null
-//   tags: string[]
-//   publishedAt: Date
-//   applicants: number
-//   description: string
-//   requirements: string[]
-//   benefits: string[]
-//   // … cualquier otro campo …
-// }
+export interface JobOffer {
+  id: number
+  title: string
+  description: string
+  requirements: string[]
+  location: string
+  tags: string[]
+  salary: string | null
+  worktime: string
+  modality: string
+  state: string
+  publishedAt: string
+  applicants: number[]
+  companyId: number
+  benefits?: string[]
+  company?: {
+    name: string
+    logo: string | null
+    description?: string
+    size?: string
+    industry?: string
+  }
+}
 
 export const useJobStore = defineStore('jobs', () => {
+  const apiUrl = import.meta.env.VITE_API_URL
+  if (!apiUrl) {
+    throw new Error('VITE_API_URL is not defined in the environment variables')
+  }
+
   // --- Estado ---
   const jobs = ref<any[]>([
    {
@@ -185,7 +194,67 @@ export const useJobStore = defineStore('jobs', () => {
     else savedIds.value.push(jobId)
   }
 
-  // Acción (simula “cargar más”)
+  // Obtener todas las ofertas desde la API
+  const fetchJobs = async () => {
+    try {
+      const res = await axios.get<JobOffer[]>(`${apiUrl}/job-offers`)
+      
+      // Transformar las ofertas de la API al formato que usa la aplicación
+      jobs.value = res.data.map(job => ({
+        ...job,
+        publishedAt: new Date(job.publishedAt),
+        applicants: job.applicants.length,
+        company: job.company || {
+          name: 'Empresa',
+          logo: null,
+          description: '',
+          size: '',
+          industry: ''
+        }
+      }))
+      
+      return jobs.value
+    } catch (err: any) {
+      console.error('Error al obtener ofertas:', err.response?.data?.message || err.message)
+      throw err
+    }
+  }
+
+  // Obtener una oferta específica por ID desde la API
+  const fetchJobById = async (id: number) => {
+    try {
+      const res = await axios.get<JobOffer>(`${apiUrl}/job-offers/${id}`)
+      
+      // Transformar la oferta al formato de la aplicación
+      const job = {
+        ...res.data,
+        publishedAt: new Date(res.data.publishedAt),
+        applicants: res.data.applicants.length,
+        company: res.data.company || {
+          name: 'Empresa',
+          logo: null,
+          description: '',
+          size: '',
+          industry: ''
+        }
+      }
+      
+      // Actualizar o agregar el job al estado local
+      const idx = jobs.value.findIndex(j => j.id === id)
+      if (idx > -1) {
+        jobs.value[idx] = job
+      } else {
+        jobs.value.push(job)
+      }
+      
+      return job
+    } catch (err: any) {
+      console.error('Error al obtener oferta:', err.response?.data?.message || err.message)
+      throw err
+    }
+  }
+
+  // Acción (simula "cargar más")
   const loadMoreJobs = async () => {
     // Aquí podrías llamar a tu API para paginar. Por simplicidad, simulemos:
     console.log('Simulación carga de más jobs...')
@@ -200,10 +269,11 @@ export const useJobStore = defineStore('jobs', () => {
 
   return {
     jobs,
-    
     hasMoreJobs,
     toggleSaveJob,
     loadMoreJobs,
-    getJobById
+    getJobById,
+    fetchJobs,
+    fetchJobById
   }
 })

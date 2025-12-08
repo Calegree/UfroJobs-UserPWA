@@ -42,19 +42,33 @@ export const useProfileStore = defineStore('profile', () => {
   const profile = ref<any>({
     id: 1,
     name: 'Carlos Iturra',
+    initials: 'CI',
     email: 'c.iturra@ufromail.cl',
     phone: '+56 9 8765 4321',
     location: 'Temuco, Chile',
     titles: ['Ingeniería en Informática','Ingeniería Civil', 'Administración de Empresas'],
+    university: 'Universidad de La Frontera',
+    academicYear: '4to año',
+    completeness: 85,
+    skills: ['JavaScript', 'Vue.js', 'Python', 'Node.js'],
     cv: { //minio s3 
       name: 'CV_Carlos_Iturra.pdf',
       size: '2.3 MB',
       uploadedAt: new Date('2025-01-10'),
-    },    
+    },
+    preferences: {
+      jobType: 'Tiempo completo',
+      workMode: 'Híbrido',
+      expectedSalary: '$800.000 - $1.200.000'
+    },
+    stats: {
+      applications: 15,
+      interviews: 3,
+      offers: 1
+    },
     status: 'active',
     createdAt: new Date('2025-01-01'),
     role: 'student',
-
   })
 
   // Acciones para modificar cada sección

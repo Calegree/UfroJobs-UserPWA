@@ -1,36 +1,61 @@
 <!-- src/views/ProfileView.vue -->
 <template>
   <div class="min-h-screen bg-gray-50">
-    <!-- 1. Header -->
-    <div class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
-      <div class="px-4 py-3 flex items-center justify-between">
-        <button @click="goBack" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
-          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-        <h1 class="text-lg font-semibold text-gray-900">Mi perfil</h1>
-        <button @click="showSettings = true" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
-          <svg
-            class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-            />
-            <path
-              stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-            />
-          </svg>
-        </button>
+    <!-- Loading state -->
+    <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
+      <div class="text-center">
+        <svg class="animate-spin h-12 w-12 text-blue-600 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600">Cargando perfil...</p>
       </div>
     </div>
 
-    <div class="px-4 py-6 space-y-6">
+    <!-- Error state -->
+    <div v-else-if="error" class="flex items-center justify-center min-h-screen px-4">
+      <div class="text-center">
+        <svg class="w-16 h-16 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <h2 class="text-xl font-bold text-gray-900 mb-2">Error al cargar el perfil</h2>
+        <p class="text-gray-600 mb-4">{{ error }}</p>
+        <button @click="loadProfile" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Reintentar</button>
+      </div>
+    </div>
+
+    <!-- Content loaded -->
+    <template v-else>
+      <!-- 1. Header -->
+      <div class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+        <div class="px-4 py-3 flex items-center justify-between">
+          <button @click="goBack" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
+            <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 19l-7-7 7-7"
+              />
+            </svg>
+          </button>
+          <h1 class="text-lg font-semibold text-gray-900">Mi perfil</h1>
+          <button @click="showSettings = true" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
+            <svg
+              class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+              />
+              <path
+                stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="px-4 py-6 space-y-6">
       <!-- 2. Profile header -->
       <div class="bg-white rounded-2xl p-6 shadow-sm">
         <div class="flex items-center gap-4 mb-6">
@@ -184,7 +209,12 @@
         <div v-else class="space-y-3">
           <div class="flex flex-col">
             <label class="text-gray-600 text-sm">Carrera</label>
-           
+            <input 
+              v-model="profile.career"
+              type="text"
+              disabled
+              class="mt-1 p-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500"
+            />
           </div>
           <div class="flex flex-col">
             <label class="text-gray-600 text-sm">Año de estudio</label>
@@ -194,11 +224,22 @@
               class="mt-1 p-2 border border-gray-200 rounded-lg focus:ring-blue-500 focus:outline-none"
             />
           </div>
-          <div class="flex flex-col">
-            <label class="text-gray-600 text-sm">Promedio</label>
-            
+          
+          <!-- Botones de guardar/cancelar -->
+          <div class="flex gap-2 pt-2">
+            <button
+              @click="cancelAcademicEdit"
+              class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+            >
+              Cancelar
+            </button>
+            <button
+              @click="saveAcademicEdit"
+              class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              Guardar
+            </button>
           </div>
-         
         </div>
       </div>
 
@@ -462,18 +503,25 @@
       @showApplications="showApplications = true"
       @showProfile="showProfile = true"
     />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProfileStore } from '../stores/profileStore'
+import { useUserStore } from '../stores/userStore'
 import BottomNav from '../components/Dashboard/BottomNav.vue'
 
 const router = useRouter()
 const profileStore = useProfileStore()
+const userStore = useUserStore()
 const profile = profileStore.profile // reactive
+
+// Estados de carga
+const isLoading = ref(true)
+const error = ref<string | null>(null)
 
 // Variables para navegación inferior
 const showSavedJobs = ref(false)
@@ -491,26 +539,76 @@ const enablePrefsEdit = ref(false)
 
 // Formularios temporales (para cada sección)
 const personalForm = reactive({
-  email: profile.email,
-  phone: profile.phone,
-  location: profile.location,
+  email: profile.email || '',
+  phone: profile.phone || '',
+  location: profile.location || '',
 })
 
 const academicForm = reactive({
-  academicYear: profile.academicYear,
+  academicYear: profile.academicYear || '',
 })
 
-const skillsForm = ref<string[]>([...profile.skills]) 
+const skillsForm = ref<string[]>(profile.skills ? [...profile.skills] : []) 
 const newSkill = ref('')
 
 const prefsForm = reactive({
-  jobType: profile.preferences.jobType,
-  workMode: profile.preferences.workMode,
-  expectedSalary: profile.preferences.expectedSalary,
+  jobType: profile.preferences?.jobType || '',
+  workMode: profile.preferences?.workMode || '',
+  expectedSalary: profile.preferences?.expectedSalary || '',
 })
+
+// Cargar perfil desde la API
+const loadProfile = async () => {
+  isLoading.value = true
+  error.value = null
+  
+  try {
+    const userData = await userStore.fetchUserProfile()
+    
+    // Actualizar el profileStore con los datos de la API
+    profileStore.profile.id = userData.id
+    profileStore.profile.name = userData.name
+    profileStore.profile.email = userData.email
+    profileStore.profile.phone = userData.phone
+    profileStore.profile.location = userData.location
+    profileStore.profile.career = userData.career
+    profileStore.profile.academicYear = userData.academicYear
+    profileStore.profile.skills = userData.skills || []
+    profileStore.profile.cvKey = userData.cvKey
+    profileStore.profile.role = userData.role
+    profileStore.profile.status = userData.state
+    profileStore.profile.createdAt = userData.createdAt
+    
+    // Generar iniciales si no existen
+    if (!profileStore.profile.initials) {
+      const names = userData.name.split(' ')
+      profileStore.profile.initials = names.length >= 2 
+        ? `${names[0][0]}${names[1][0]}`.toUpperCase()
+        : names[0].substring(0, 2).toUpperCase()
+    }
+    
+    // Actualizar los formularios con los nuevos datos
+    personalForm.email = userData.email
+    personalForm.phone = userData.phone
+    personalForm.location = userData.location || ''
+    academicForm.academicYear = userData.academicYear || ''
+    skillsForm.value = userData.skills ? [...userData.skills] : []
+    
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Error al cargar el perfil'
+    console.error('Error al cargar perfil:', err)
+  } finally {
+    isLoading.value = false
+  }
+}
 
 // Métodos de navegación
 const goBack = () => router.back()
+
+// Cargar perfil al montar el componente
+onMounted(async () => {
+  await loadProfile()
+})
 
 // 1. Guardar / Cancelar “Información personal”
 function cancelPersonalEdit() {
@@ -520,31 +618,72 @@ function cancelPersonalEdit() {
   enablePersonalEdit.value = false
 }
 
-function savePersonalEdit() {
-  profileStore.updatePersonalInfo({
-    name: profile.name, // el nombre no lo estamos editando aquí
-    email: personalForm.email,
-    phone: personalForm.phone,
-    location: personalForm.location,
-  })
-  enablePersonalEdit.value = false
+async function savePersonalEdit() {
+  try {
+    isLoading.value = true
+    
+    // Solo enviar campos que tienen valores
+    const updateData: any = {}
+    
+    if (personalForm.phone && personalForm.phone.trim()) {
+      updateData.phone = personalForm.phone.trim()
+    }
+    
+    if (personalForm.location && personalForm.location.trim()) {
+      updateData.location = personalForm.location.trim()
+    }
+    
+    // Si no hay cambios, no hacer la petición
+    if (Object.keys(updateData).length === 0) {
+      enablePersonalEdit.value = false
+      return
+    }
+    
+    const updatedUser = await userStore.updateUserProfile(updateData)
+    
+    // Actualizar el profileStore con los datos actualizados
+    if (updatedUser.phone) profile.phone = updatedUser.phone
+    if (updatedUser.location) profile.location = updatedUser.location
+    
+    enablePersonalEdit.value = false
+  } catch (err: any) {
+    const errorMessage = Array.isArray(err.response?.data?.message) 
+      ? err.response.data.message.join(', ')
+      : err.response?.data?.message || 'Error al actualizar información personal'
+    alert(errorMessage)
+    console.error('Error al actualizar perfil:', err.response?.data)
+  } finally {
+    isLoading.value = false
+  }
 }
 
-// // 2. Guardar / Cancelar “Información académica”
-// function cancelAcademicEdit() {
-//   academicForm.academicYear = profile.academicYear
-//   enableAcademicEdit.value = false
-// }
+// 2. Guardar / Cancelar "Información académica"
+function cancelAcademicEdit() {
+  academicForm.academicYear = profile.academicYear
+  enableAcademicEdit.value = false
+}
 
-// function saveAcademicEdit() {
-//   profileStore.updateAcademicInfo({
-//     career: academicForm.career,
-//     university: profile.university,
-//     academicYear: academicForm.academicYear,
-//     gpa: academicForm.gpa,
-//   })
-//   enableAcademicEdit.value = false
-// }
+async function saveAcademicEdit() {
+  try {
+    isLoading.value = true
+    
+    const updateData: any = {}
+    if (academicForm.academicYear) {
+      updateData.academicYear = academicForm.academicYear
+    }
+    
+    const updatedUser = await userStore.updateUserProfile(updateData)
+    
+    // Actualizar el profileStore con los datos actualizados
+    profile.academicYear = updatedUser.academicYear
+    
+    enableAcademicEdit.value = false
+  } catch (err: any) {
+    alert(err.response?.data?.message || 'Error al actualizar información académica')
+  } finally {
+    isLoading.value = false
+  }
+}
 
 // 3. Guardar / Cancelar “Habilidades”
 function addSkill() {
@@ -564,9 +703,23 @@ function cancelSkillsEdit() {
   enableSkillsEdit.value = false
 }
 
-function saveSkillsEdit() {
-  profileStore.updateSkills([...skillsForm.value])
-  enableSkillsEdit.value = false
+async function saveSkillsEdit() {
+  try {
+    isLoading.value = true
+    
+    const updatedUser = await userStore.updateUserProfile({
+      skills: skillsForm.value
+    })
+    
+    // Actualizar el profileStore con los datos actualizados
+    profile.skills = updatedUser.skills
+    
+    enableSkillsEdit.value = false
+  } catch (err: any) {
+    alert(err.response?.data?.message || 'Error al actualizar habilidades')
+  } finally {
+    isLoading.value = false
+  }
 }
 
 // 4. Subir / reemplazar CV
@@ -575,16 +728,40 @@ function triggerCVUpload() {
   cvInput.value?.click()
 }
 
-function onCVSelected(e: Event) {
+async function onCVSelected(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
-  // Simular carga y actualizar el store
-  const newCV = {
-    name: file.name,
-    size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
-    uploadedAt: new Date(),
+  
+  try {
+    isLoading.value = true
+    
+    // TODO: Aquí deberías subir el archivo a tu servicio de almacenamiento (S3, MinIO, etc.)
+    // y obtener la key/URL del archivo subido
+    // Por ejemplo:
+    // const uploadedKey = await uploadFileToStorage(file)
+    
+    // Por ahora, simulamos la key del archivo
+    const cvKey = `cvs/usuario-${profile.id}-${Date.now()}.pdf`
+    
+    // Actualizar el CV en el backend usando PATCH /users/me
+    const updatedUser = await userStore.updateUserProfile({
+      cvKey: cvKey
+    })
+    
+    // Actualizar el profileStore con los datos actualizados
+    profile.cvKey = updatedUser.cvKey
+    profile.cv = {
+      name: file.name,
+      size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
+      uploadedAt: new Date(),
+    }
+    
+    alert('CV actualizado correctamente')
+  } catch (err: any) {
+    alert(err.response?.data?.message || 'Error al actualizar CV')
+  } finally {
+    isLoading.value = false
   }
-  profileStore.uploadCV(newCV)
 }
 
 // 5. Guardar / Cancelar “Preferencias laborales”
