@@ -303,61 +303,8 @@ const showSavedJobs = ref(false)
 const showApplications = ref(false)
 const showProfile = ref(false)
 
-// Sample applications data (mantener como fallback)
-const applications = ref([
-  {
-    id: 1001,
-    job: {
-      title: 'Desarrollador Frontend React',
-      company: { name: 'TechCorp', logo: '/placeholder.svg?height=48&width=48' },
-      location: 'Temuco, Chile'
-    },
-    status: 'interview',
-    appliedAt: new Date('2025-01-10'),
-    lastUpdate: new Date('2025-01-14'),
-    progress: 75,
-    nextStep: 'Entrevista técnica programada para el 20 de enero'
-  },
-  {
-    id: 1002,
-    job: {
-      title: 'Analista de Datos Junior',
-      company: { name: 'DataCorp', logo: '/placeholder.svg?height=48&width=48' },
-      location: 'Remoto'
-    },
-    status: 'pending',
-    appliedAt: new Date('2025-01-12'),
-    lastUpdate: new Date('2025-01-12'),
-    progress: 25,
-    nextStep: 'Revisión de CV en proceso'
-  },
-  {
-    id: 1003,
-    job: {
-      title: 'Diseñador UX/UI',
-      company: { name: 'Creative Studio', logo: null },
-      location: 'Santiago, Chile'
-    },
-    status: 'accepted',
-    appliedAt: new Date('2025-01-05'),
-    lastUpdate: new Date('2025-01-15'),
-    progress: 100,
-    nextStep: null
-  },
-  {
-    id: 1004,
-    job: {
-      title: 'Desarrollador Backend',
-      company: { name: 'StartupTech', logo: '/placeholder.svg?height=48&width=48' },
-      location: 'Valparaíso, Chile'
-    },
-    status: 'rejected',
-    appliedAt: new Date('2025-01-08'),
-    lastUpdate: new Date('2025-01-13'),
-    progress: 50,
-    nextStep: null
-  }
-])
+// Applications data (se carga desde la API)
+const applications = ref<any[]>([])
 
 // UI state
 const activeStatus = ref('all')
@@ -374,6 +321,7 @@ const filters = ref({
 const statusTabs = computed(() => [
   { value: 'all', label: 'Todas', count: applications.value.length },
   { value: 'pending', label: 'Pendientes', count: applications.value.filter(app => app.status === 'pending').length },
+  { value: 'viewed', label: 'Vistas', count: applications.value.filter(app => app.status === 'viewed').length },
   { value: 'interview', label: 'Entrevistas', count: applications.value.filter(app => app.status === 'interview').length },
   { value: 'accepted', label: 'Aceptadas', count: applications.value.filter(app => app.status === 'accepted').length },
   { value: 'rejected', label: 'Rechazadas', count: applications.value.filter(app => app.status === 'rejected').length }
@@ -381,7 +329,7 @@ const statusTabs = computed(() => [
 
 // Computed stats
 const totalApplications = computed(() => applications.value.length)
-const pendingApplications = computed(() => applications.value.filter(app => app.status === 'pending').length)
+const pendingApplications = computed(() => applications.value.filter(app => app.status === 'pending' || app.status === 'viewed').length)
 const acceptedApplications = computed(() => applications.value.filter(app => app.status === 'accepted').length)
 const rejectedApplications = computed(() => applications.value.filter(app => app.status === 'rejected').length)
 
@@ -433,6 +381,7 @@ const openApplicationDetail = (application: any) => {
 const getStatusLabel = (status: string) => {
   const labels: Record<string, string> = {
     pending: 'Pendiente',
+    viewed: 'Vista',
     interview: 'Entrevista',
     accepted: 'Aceptada',
     rejected: 'Rechazada'
@@ -443,6 +392,7 @@ const getStatusLabel = (status: string) => {
 const getStatusColor = (status: string) => {
   const colors: Record<string, string> = {
     pending: 'bg-orange-100 text-orange-700',
+    viewed: 'bg-purple-100 text-purple-700',
     interview: 'bg-blue-100 text-blue-700',
     accepted: 'bg-green-100 text-green-700',
     rejected: 'bg-red-100 text-red-700'
@@ -488,10 +438,27 @@ const loadApplications = async () => {
     
     console.log('Postulaciones obtenidas:', apiApplications)
     
-    // Si hay postulaciones de la API, limpiar los datos hardcodeados
+    // Transformar las postulaciones de la API al formato de la UI
     if (apiApplications && apiApplications.length > 0) {
-      // TODO: Transformar apiApplications al formato que usa la UI
-      // applications.value = apiApplications.map(app => ({ ... }))
+      applications.value = apiApplications.map(app => ({
+        id: app.id,
+        job: {
+          id: app.jobOffer?.id || 0,
+          title: app.jobOffer?.title || 'Sin título',
+          company: {
+            name: app.jobOffer?.company || 'Sin empresa',
+            logo: '/placeholder-company.png'
+          },
+          location: app.jobOffer?.location || 'Sin ubicación',
+          salary: app.jobOffer?.salary ? `$${app.jobOffer.salary.toLocaleString('es-CL')}` : 'No especificado',
+          type: app.jobOffer?.modality || 'No especificado'
+        },
+        status: app.status,
+        appliedAt: new Date(app.applicationDate),
+        lastUpdate: app.createdAt ? new Date(app.createdAt) : new Date(app.applicationDate),
+        progress: getProgressByStatus(app.status),
+        nextStep: getNextStepByStatus(app.status)
+      }))
     } else {
       // Si no hay postulaciones, limpiar el array
       applications.value = []
@@ -503,6 +470,29 @@ const loadApplications = async () => {
   } finally {
     isLoading.value = false
   }
+}
+
+// Funciones auxiliares para determinar progreso y próximos pasos
+const getProgressByStatus = (status: string): number => {
+  const progressMap: Record<string, number> = {
+    pending: 25,
+    viewed: 40,
+    interview: 60,
+    accepted: 100,
+    rejected: 100
+  }
+  return progressMap[status] || 25
+}
+
+const getNextStepByStatus = (status: string): string | null => {
+  const nextStepMap: Record<string, string> = {
+    pending: 'Esperando revisión de la empresa',
+    viewed: 'Tu postulación ha sido vista',
+    interview: 'Prepárate para la entrevista',
+    accepted: '¡Felicitaciones! Has sido aceptado',
+    rejected: 'Lo sentimos, no fuiste seleccionado'
+  }
+  return nextStepMap[status] || null
 }
 
 // Cargar postulaciones al montar

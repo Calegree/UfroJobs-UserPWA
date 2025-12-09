@@ -461,10 +461,17 @@ const submitApplication = async () => {
     return
   }
 
+  // Verificar que el usuario tenga un CV cargado
+  if (!userStore.user?.cvKey) {
+    alert('Debes subir tu CV en tu perfil antes de postular a una oferta')
+    router.push('/perfil')
+    return
+  }
+
   isSubmitting.value = true
   try {
-    // Obtener el cvKey del usuario (si tiene CV cargado)
-    const cvKey = userStore.user?.cvKey || undefined
+    // Obtener el cvKey del usuario
+    const cvKey = userStore.user.cvKey
     
     // Crear la postulación
     const applicationData = {

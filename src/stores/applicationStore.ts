@@ -18,6 +18,9 @@ export interface Application {
     id: number
     title: string
     company: string
+    location?: string
+    salary?: number
+    modality?: string
   }
 }
 
